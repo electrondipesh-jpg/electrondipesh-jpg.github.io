@@ -10,7 +10,19 @@
     gtag('config', 'G-EZQGD5BJB2');
     gtag('config', 'AW-474934191');
     gtag('config', 'AW-474934191/jttZCKufprsdEK_Xu-IB', {
-      'phone_conversion_number': '7778833638'
+      'phone_conversion_number': '7778833638',
+      'phone_conversion_callback': function(formattedNumber, mobileNumber) {
+        function applyForwardingNumber() {
+          document.querySelectorAll('a[data-track="phone"]').forEach(function(link) {
+            if (mobileNumber) link.href = 'tel:' + mobileNumber;
+          });
+          document.querySelectorAll('[data-call-number]').forEach(function(el) {
+            if (formattedNumber) el.textContent = formattedNumber;
+          });
+        }
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', applyForwardingNumber, {once:true});
+        else applyForwardingNumber();
+      }
     });
   </script>
   <meta charset="UTF-8">
@@ -158,7 +170,7 @@
   <section class="contact" id="contact">
     <div class="wrap contact-grid">
       <div><div class="eyebrow">Start your tattoo journey</div><h2>Let's create<br>something meaningful.</h2><p style="color:#aaa39a">Call or message to arrange a personal consultation. Design and pricing are discussed directly with the studio.</p>
-        <div class="actions"><a class="btn gold" href="tel:+917778833638" data-track="phone">Call 77788 33638</a><a class="btn" href="https://wa.me/917778833638" target="_blank" rel="noopener" data-track="whatsapp">WhatsApp</a></div>
+        <div class="actions"><a class="btn gold" href="tel:+917778833638" data-track="phone">Call <span data-call-number>7778833638</span></a><a class="btn" href="https://wa.me/917778833638" target="_blank" rel="noopener" data-track="whatsapp">WhatsApp</a></div>
       </div>
 
         <form class="lead-form" id="consultation-form" novalidate>
@@ -175,7 +187,7 @@
       <div class="contact-card">
         <div class="detail"><small>Studio</small><strong>Electron Tattoos</strong></div>
         <div class="detail"><small>Location</small><strong>Shop No. 9, 1st Floor, Bhaipratap Market, above Shivsakti Mobile, near Railway Station, Gandhidham, Gujarat 370201, India</strong></div>
-        <div class="detail"><small>Phone / WhatsApp</small><strong>+91 77788 33638</strong></div>
+        <div class="detail"><small>Phone</small><strong data-call-number>7778833638</strong></div>
         <div class="detail"><small>Instagram</small><strong><a href="https://www.instagram.com/electrontattoos/" target="_blank" rel="noopener">@electrontattoos ↗</a></strong></div>
         <div class="detail"><small>Directions</small><strong><a href="https://www.google.com/maps/search/?api=1&amp;query=Electron+Tattoo+%26+Academy+Gandhidham&amp;query_place_id=ChIJ_5jYARK5UDkR_A99b0x4K6c" target="_blank" rel="noopener" data-track="directions">Find us on Google Maps ↗</a></strong></div>
       </div>
