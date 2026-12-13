@@ -121,6 +121,7 @@ if(window.etProductionHost){
 <meta property="og:url" content="https://electrondipesh-jpg.github.io/tattoo-studio.html">
 <meta property="og:image" content="https://electrondipesh-jpg.github.io/images/shiva-lingam.webp">
 <meta property="og:site_name" content="Electron Tattoos">
+  <script src="click-id-tracking.js"></script>
 </head>
 <body>
 <header class="top">
@@ -272,6 +273,7 @@ if(window.etProductionHost){
       button.disabled=true;status.textContent='Sending your request…';
       const receiptId = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2,'0')).join('');
       const payload={receiptId:receiptId,name:form.elements.name.value.trim(),phone:phone,tattooType:form.elements.tattooType.value,message:form.elements.message.value.trim()};
+      Object.assign(payload, typeof window.etClickIds === 'function' ? window.etClickIds() : {});
       try{
         await fetch(endpoint,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(payload)});
         if(typeof window.gtag==='function')window.gtag('event','lead_form_submit_attempt',{send_to:'G-EZQGD5BJB2',event_category:'engagement'});
