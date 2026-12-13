@@ -155,6 +155,7 @@ section{padding:40px 0}.section-head{margin-bottom:22px}.service{padding:20px;mi
 #portfolio-filters button{padding:8px 4px;font-size:10px;letter-spacing:.3px;min-width:0}
 }
 </style>
+  <script src="click-id-tracking.js"></script>
 </head>
 <body>
 <header class="top">
@@ -337,6 +338,7 @@ section{padding:40px 0}.section-head{margin-bottom:22px}.service{padding:20px;mi
       button.disabled=true;status.textContent='Sending your request…';
       const receiptId = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2,'0')).join('');
       const payload={receiptId:receiptId,name:form.elements.name.value.trim(),phone:phone,tattooType:form.elements.tattooType.value,message:form.elements.message.value.trim()};
+      Object.assign(payload, typeof window.etClickIds === 'function' ? window.etClickIds() : {});
       try{
         await fetch(endpoint,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(payload)});
         if(typeof window.gtag==='function')window.gtag('event','lead_form_submit_attempt',{send_to:'G-EZQGD5BJB2',event_category:'engagement'});
