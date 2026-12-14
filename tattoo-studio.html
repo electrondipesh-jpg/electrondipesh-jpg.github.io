@@ -13,6 +13,7 @@ if(window.etProductionHost){
   <script>
     window.dataLayer = window.dataLayer || [];
     function gtag(){if(window.etProductionHost)dataLayer.push(arguments);}
+    gtag('consent', 'default', {ad_user_data: 'denied'});
     gtag('js', new Date());
     gtag('config', 'G-EZQGD5BJB2');
     gtag('config', 'AW-474934191');
@@ -280,7 +281,16 @@ if(window.etProductionHost){
         await fetch(endpoint,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(payload)});
         if(typeof window.gtag==='function')window.gtag('event','lead_form_submit_attempt',{send_to:'G-EZQGD5BJB2',event_category:'engagement'});
         if (await checkLeadReceipt(endpoint, receiptId)) {
-          trackAdsConversion('lead');
+          if (window.etProductionHost && typeof window.gtag === 'function' && payload.adsConsent === true) {
+            const matchPhone = '+91' + phone.slice(-10);
+            window.gtag('consent', 'update', {ad_user_data: 'granted'});
+            window.gtag('set', 'user_data', {phone_number: matchPhone});
+            window.gtag('event', 'conversion', {send_to: adsConversions.lead});
+            window.gtag('set', 'user_data', {});
+            window.gtag('consent', 'update', {ad_user_data: 'denied'});
+          } else {
+            trackAdsConversion('lead');
+          }
           if(typeof window.gtag==='function')window.gtag('event','generate_lead',{send_to:'G-EZQGD5BJB2'});
           status.textContent='Thank you! Your consultation request has been received.';
           form.reset();
