@@ -1,6 +1,24 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<script>
+(function(){
+ const keys=['gclid','gbraid','wbraid'];
+ const current=new URLSearchParams(location.search);
+ const ids=new URLSearchParams();
+ for(const k of keys){const v=current.get(k);if(v&&/^[A-Za-z0-9_-]{1,512}$/.test(v))ids.set(k,v);}
+ if(!ids.size)return;
+ document.addEventListener('DOMContentLoaded',function(){
+ for(const a of document.querySelectorAll('a[href]')){
+ try{const u=new URL(a.getAttribute('href'),location.href);
+ if(u.origin!==location.origin||u.pathname===location.pathname||!(/\/$|\.html$/.test(u.pathname))||/\/admin(?:\.html)?$/.test(u.pathname))continue;
+ for(const [k,v] of ids)if(!u.searchParams.has(k))u.searchParams.set(k,v);
+ a.href=u.href;
+ }catch{}
+ }
+ });
+})();
+</script>
   <!-- Google tag (GA4) -->
   <script>
 window.etProductionHost = location.hostname === 'electrondipesh-jpg.github.io';
