@@ -192,7 +192,9 @@ if(window.etProductionHost){
           <button class="btn gold" type="submit" id="lead-submit">Send consultation request</button>
           <div class="form-status" id="lead-status" role="status" aria-live="polite"></div>
           <div class="form-note">By submitting, you agree to be contacted by Electron Tattoos about your enquiry. No payment is required. Please call if your request is urgent.</div>
-        </form>
+        <label style="display:flex;align-items:flex-start;gap:8px"><input style="width:18px;min-height:18px;flex:none" type="checkbox" name="adsConsent"> I agree to sharing my phone number and ad click information with Google for advertising measurement.</label>
+<label style="display:flex;align-items:flex-start;gap:8px"><input style="width:18px;min-height:18px;flex:none" type="checkbox" name="marketingConsent"> I agree to receive promotional offers from Electron Tattoos on WhatsApp.</label>
+</form>
       <div class="contact-card">
         <div class="detail"><small>Studio</small><strong>Electron Tattoos</strong></div>
         <div class="detail"><small>Location</small><strong>Shop No. 9, 1st Floor, Bhaipratap Market, above Shivsakti Mobile, near Railway Station, Gandhidham, Gujarat 370201, India</strong></div>
@@ -271,7 +273,10 @@ if(window.etProductionHost){
       }
       button.disabled=true;status.textContent='Sending your request…';
       const receiptId = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2,'0')).join('');
-      const payload={receiptId:receiptId,name:form.elements.name.value.trim(),phone:phone,tattooType:form.elements.tattooType.value,message:form.elements.message.value.trim()};
+      const adsAllowed=form.elements.adsConsent.checked;
+      const marketingAllowed=form.elements.marketingConsent.checked;
+      const clickParams=new URLSearchParams(location.search);
+      const payload={receiptId:receiptId,name:form.elements.name.value.trim(),phone:phone,tattooType:form.elements.tattooType.value,message:form.elements.message.value.trim(),gclid:adsAllowed?(clickParams.get('gclid')||''):'',gbraid:adsAllowed?(clickParams.get('gbraid')||''):'',wbraid:adsAllowed?(clickParams.get('wbraid')||''):'',ads_consent:adsAllowed?'GRANTED':'DENIED',whatsapp_marketing_consent:marketingAllowed?'GRANTED':'DENIED',consent_at:new Date().toISOString(),consent_version:'website-v1'};
       try{
         await fetch(endpoint,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(payload)});
         if(typeof window.gtag==='function')window.gtag('event','lead_form_submit_attempt',{send_to:'G-EZQGD5BJB2',event_category:'engagement'});
