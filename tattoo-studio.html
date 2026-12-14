@@ -190,7 +190,7 @@ if(window.etProductionHost){
           <label>Service requirement <select name="tattooType" required><option value="">Select a service</option><option selected>New custom tattoo</option><option>Name / lettering tattoo</option><option>Cover-up / rework</option><option>Touch-up</option><option>Tattoo removal consultation</option><option>Body piercing consultation</option><option>Tattoo training enquiry</option><option>Other</option></select></label>
           <label>Tell us briefly <textarea name="message" maxlength="1000" placeholder="Style, placement, preferred appointment day (optional)"></textarea></label>
           <div class="hp-field" aria-hidden="true"><label>Leave blank <input name="website" tabindex="-1" autocomplete="off"></label></div>
-          <button class="btn gold" type="submit" id="lead-submit">Send consultation request</button>
+          <fieldset style="margin:12px 0;padding:12px;border:1px solid #777;border-radius:8px"><legend>Optional permissions</legend><label style="display:flex;align-items:flex-start;gap:8px"><input style="width:auto;flex:none" type="checkbox" name="adsConsent"> I agree to Electron Tattoos sharing my phone number and ad click information with Google for advertising conversion measurement.</label><label style="display:flex;align-items:flex-start;gap:8px"><input style="width:auto;flex:none" type="checkbox" name="whatsappMarketingConsent"> I agree to receive offers and promotions from Electron Tattoos on WhatsApp. I can opt out at any time.</label><p style="font-size:13px">Both are optional. You can submit your enquiry without agreeing. To withdraw permission, contact +91 77788 33638. <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google privacy policy</a>.</p></fieldset><button class="btn gold" type="submit" id="lead-submit">Send consultation request</button>
           <div class="form-status" id="lead-status" role="status" aria-live="polite"></div>
           <div class="form-note">By submitting, you agree to be contacted by Electron Tattoos about your enquiry. No payment is required. Please call if your request is urgent.</div>
         </form>
@@ -273,7 +273,9 @@ if(window.etProductionHost){
       button.disabled=true;status.textContent='Sending your request…';
       const receiptId = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2,'0')).join('');
       const payload={receiptId:receiptId,name:form.elements.name.value.trim(),phone:phone,tattooType:form.elements.tattooType.value,message:form.elements.message.value.trim()};
-      Object.assign(payload, typeof window.etClickIds === 'function' ? window.etClickIds() : {});
+      payload.adsConsent = form.elements.adsConsent.checked;
+      payload.whatsappMarketingConsent = form.elements.whatsappMarketingConsent.checked;
+      if (payload.adsConsent) { Object.assign(payload, typeof window.etClickIds === 'function' ? window.etClickIds() : {}); }
       try{
         await fetch(endpoint,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(payload)});
         if(typeof window.gtag==='function')window.gtag('event','lead_form_submit_attempt',{send_to:'G-EZQGD5BJB2',event_category:'engagement'});
