@@ -79,4 +79,246 @@ el('wa-inbox-refresh').onclick=()=>{waLoad(true);if(waSelected)waThread(waSelect
 el('wa-inbox-search').oninput=waRender;el('wa-inbox-more').onclick=()=>waLoad(false);el('wa-inbox-older').onclick=()=>{if(waSelected)waThread(waSelected,false)};
 db.auth.onAuthStateChange(event=>{if(event==='SIGNED_OUT'){waClear();el('wa-inbox-view').hidden=true;el('wa-inbox-open').hidden=true}});
 el('wa-api-check').onclick=async()=>{const b=el('wa-api-check'),p=el('wa-api-result'),epoch=waEpoch;b.disabled=true;p.textContent='Checking API…';try{const {data,error}=await db.functions.invoke('whatsapp-send',{body:{action:'check'}});if(el('wa-inbox-view').hidden||epoch!==waEpoch)return;if(error){let detail=null;try{detail=await error.context?.json()}catch{}if(!el('wa-inbox-view').hidden&&epoch===waEpoch)p.textContent='API check failed: '+(detail?.error||error.message)+(detail?.code?' (code '+detail.code+')':'');return}p.textContent=data?.success?'API connected: '+(data.verified_name||'')+' · '+(data.display_phone_number||''):'API check unsuccessful'}catch{if(!el('wa-inbox-view').hidden&&epoch===waEpoch)p.textContent='API check failed. Try again.'}finally{b.disabled=false}};
+ // WhatsApp manual reply integration
+(() => {
+  const root = document.createElement('div');
+  root.hidden = true;
+  root.innerHTML = '<h3>Manual WhatsApp reply</h3><p id="wa-reply-window" role="status"></p><label>Reply<textarea id="wa-reply-text" maxlength="4096" rows="3" disabled></textarea></label><button type="button" id="wa-reply-send" disabled>Send WhatsApp Message</button><p id="wa-reply-result" role="status"></p>';
+
+  el('wa-inbox-older').after(root);
+
+  el('wa-inbox-view').querySelector('h2 + p').textContent =
+    'Private conversations · Manual text replies';
+
+  const input = el('wa-reply-text');
+  const button = el('wa-reply-send');
+  const notice = el('wa-reply-window');
+  const result = el('wa-reply-result');
+
+  let generation = 0;
+  let allowed = false;
+  let expiry = 0;
+  let busy = false;
+  let selected = null;
+
+  const lockKey = id =>
+    'et-wa-unresolved:' + uid + ':' + id;
+
+  function locked() {
+    try {
+      return !!selected &&
+        !!localStorage.getItem(lockKey(selected));
+    } catch {
+      return true;
+    }
+  }
+
+  function controls() {
+    const ready =
+      allowed &&
+      Date.now() < expiry - 60000 &&
+      !busy &&
+      !locked() &&
+      !root.hidden;
+
+    input.disabled = !ready;
+    button.disabled = !ready || !input.value.trim();
+  }
+
+  function reset() {
+    generation++;
+    allowed = false;
+    expiry = 0;
+    selected = null;
+    root.hidden = true;
+    input.value = '';
+    result.textContent = '';
+    controls();
+  }
+
+  async function preview(c) {
+    const g = ++generation;
+
+    if (selected !== c.id) {
+      input.value = '';
+      result.textContent = '';
+    }
+
+    selected = c.id;
+    root.hidden = false;
+    allowed = false;
+    controls();
+
+    notice.textContent = 'Checking reply eligibility…';
+
+    try {
+      const { data, error } =
+        await db.functions.invoke('whatsapp-send', {
+          body: {
+            action: 'preview',
+            contact_id: c.id
+          }
+        });
+
+      if (
+        g !== generation ||
+        el('wa-inbox-view').hidden
+      ) return;
+
+      if (error || !data?.success) {
+        throw Error('Preview unavailable');
+      }
+
+      expiry = Date.parse(data.expires_at);
+
+      allowed =
+        data.can_reply === true &&
+        data.sending_enabled === true &&
+        Number.isFinite(expiry);
+
+      notice.textContent = locked()
+        ? 'Previous request unresolved. Check Supabase before sending again.'
+        : !data.can_reply
+        ? '24-hour reply window closed. A new incoming message is required.'
+        : !data.sending_enabled
+        ? 'Manual sending is disabled on the server.'
+        : 'Reply window open until ' +
+          new Date(expiry).toLocaleString('en-IN', {
+            timeZone: 'Asia/Kolkata'
+          }) + ' IST';
+
+    } catch {
+      if (g === generation) {
+        notice.textContent =
+          'Unable to verify reply eligibility. Refresh to check again.';
+      }
+    }
+
+    if (g === generation) controls();
+  }
+
+  const originalClear = waClear;
+
+  waClear = function() {
+    reset();
+    return originalClear();
+  };
+
+  const originalThread = waThread;
+
+  waThread = async function(c, fresh) {
+    const pending = originalThread(c, fresh);
+    if (fresh) await preview(c);
+    await pending;
+  };
+
+  input.oninput = controls;
+
+  setInterval(controls, 1000);
+
+  button.onclick = async () => {
+    controls();
+
+    if (
+      button.disabled ||
+      !waSelected ||
+      selected !== waSelected.id
+    ) return;
+
+    const c = waSelected;
+    const message = input.value.trim();
+    const g = generation;
+
+    if (!confirm(
+      'Send this WhatsApp reply to ' +
+      (c.display_name || 'contact') +
+      ' · ' +
+      (c.phone || c.wa_id) +
+      '?\n\n' + message
+    )) return;
+
+    if (Date.now() >= expiry - 60000 || locked()) {
+      controls();
+      return;
+    }
+
+    const request_id = crypto.randomUUID();
+    const key = lockKey(c.id);
+
+    busy = true;
+    controls();
+
+    try {
+      localStorage.setItem(key, request_id);
+    } catch {
+      busy = false;
+      result.textContent =
+        'Cannot reserve local request. Nothing sent.';
+      controls();
+      return;
+    }
+
+    result.textContent = 'Submitting message…';
+
+    try {
+      const { data, error } =
+        await db.functions.invoke('whatsapp-send', {
+          body: {
+            action: 'send',
+            contact_id: c.id,
+            request_id,
+            message
+          }
+        });
+
+      if (
+        error ||
+        !data?.success ||
+        data.status !== 'accepted'
+      ) {
+        let detail;
+
+        try {
+          detail = await error?.context?.json();
+        } catch {}
+
+        throw Error(
+          detail?.error || 'Send outcome not confirmed'
+        );
+      }
+
+      if (data.saved && data.request_tracked) {
+        localStorage.removeItem(key);
+      }
+
+      if (g === generation) {
+        input.value = '';
+
+        result.textContent =
+          'Accepted by Meta — delivery not yet confirmed.' +
+          (data.warning ? ' ' + data.warning : '');
+      }
+
+    } catch (e) {
+      if (g === generation) {
+        result.textContent =
+          e.message +
+          '. Do not resend. Verify request ' +
+          request_id +
+          ' in Supabase.';
+      }
+
+    } finally {
+      busy = false;
+      controls();
+
+      if (
+        g === generation &&
+        waSelected?.id === c.id
+      ) {
+        await originalThread(c, true);
+      }
+    }
+  };
+})();
 </script></body></html>
