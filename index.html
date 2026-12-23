@@ -372,6 +372,67 @@ section{padding:40px 0}.section-head{margin-bottom:22px}.service{padding:20px;mi
   <script src="instagram-gallery.js" defer></script>
 <script>(function(){const section=document.getElementById('offers');if(!section)return;const active=Date.now()<=Date.parse(section.dataset.offerExpires);section.querySelector('[data-active-offers]').hidden=!active;section.querySelector('[data-offer-terms]').hidden=!active;section.querySelector('[data-expired-offers]').hidden=active;if(!active)section.querySelector('.section-head p').textContent='Stay tuned for our next monthly edition.';})();</script>
 <script>
-(async()=>{const base='https://ragwgfgecrtjnebcxkdh.supabase.co',key='sb_publishable_18XFAR05QZ05hHbaqLyPoQ_yNY3NMs8',headers={apikey:key};const grid=document.getElementById('approved-portfolio');try{const res=await fetch(base+'/rest/v1/portfolio?select=id,title,category,alt_text,image_path&status=eq.published&order=created_at.desc',{headers});if(!res.ok)throw Error('Portfolio unavailable');const posts=await res.json();const priority={Portrait:0,Blackwork:1,Spiritual:2,Couple:3,Custom:4};posts.sort((a,b)=>(priority[a.category]??5)-(priority[b.category]??5));const fragment=document.createDocumentFragment();const signedUrls=await Promise.all(posts.map(async p=>{try{const path=p.image_path.split('/').map(encodeURIComponent).join('/');const response=await fetch(base+'/storage/v1/object/sign/tattoo-portfolio/'+path,{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({expiresIn:3600})});if(!response.ok)return null;const signed=await response.json();if(!signed.signedURL)return null;const full=base+'/storage/v1'+signed.signedURL;let thumb=full;try{const tr=await fetch(base+'/storage/v1/object/sign/tattoo-portfolio/'+path+'.thumb.webp',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({expiresIn:3600})});if(tr.ok){const t=await tr.json();if(t.signedURL)thumb=base+'/storage/v1'+t.signedURL}}catch{}return {full,thumb}}catch{return null}}));for(const [i,p] of posts.entries()){const urls=signedUrls[i];if(!urls)continue;const url=urls.full;const figure=document.createElement('figure');figure.className='gallery-tile';figure.dataset.category=p.category;const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener';const img=document.createElement('img');img.src=urls.thumb;img.onerror=()=>{img.onerror=null;img.src=url};img.alt=p.alt_text||p.title;img.loading='lazy';img.decoding='async';img.width=360;img.height=480;const caption=document.createElement('figcaption');caption.textContent=p.title;a.append(img);figure.append(a,caption);const filter=document.querySelector('#portfolio-filters [aria-pressed="true"]')?.dataset.filter||'All';figure.hidden=filter!=='All'&&filter!==p.category;const original=[...grid.querySelectorAll('figure')].find(f=>f.querySelector('a')?.getAttribute('href')==='images/'+p.image_path.split('/').pop());if(original)original.remove();fragment.append(figure)}grid.replaceChildren(fragment);if(!grid.children.length)grid.textContent=posts.length?'Portfolio temporarily unavailable. Please try again shortly.':'New portfolio photos coming soon.'}catch(e){grid.textContent='Portfolio temporarily unavailable. Please try again shortly.';console.warn('Dynamic portfolio unavailable',e)}})();
+(async()=>{
+  const base='https://ragwgfgecrtjnebcxkdh.supabase.co',key='sb_publishable_18XFAR05QZ05hHbaqLyPoQ_yNY3NMs8',headers={apikey:key};
+  const grid=document.getElementById('approved-portfolio');
+  const sizes='(max-width:760px) 46vw, (max-width:850px) 46vw, (max-width:1217px) 23vw, 280px';
+  async function sign(path){
+    try{
+      const r=await fetch(base+'/storage/v1/object/sign/tattoo-portfolio/'+path.split('/').map(encodeURIComponent).join('/'),{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({expiresIn:3600})});
+      if(!r.ok)return null;
+      const d=await r.json();return d.signedURL?base+'/storage/v1'+d.signedURL:null;
+    }catch{return null}
+  }
+  async function batch(paths){
+    const result=new Map();
+    try{
+      const r=await fetch(base+'/storage/v1/object/sign/tattoo-portfolio',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({expiresIn:3600,paths})});
+      if(!r.ok)return result;
+      const rows=await r.json();
+      if(Array.isArray(rows))for(const row of rows){if(row.path&&row.signedURL&&!row.error)result.set(row.path,base+'/storage/v1'+row.signedURL)}
+    }catch{}
+    return result;
+  }
+  try{
+    const res=await fetch(base+'/rest/v1/portfolio?select=id,title,category,alt_text,image_path&status=eq.published&order=created_at.desc',{headers});
+    if(!res.ok)throw Error('Portfolio unavailable');
+    const posts=await res.json();
+    const priority={Portrait:0,Blackwork:1,Spiritual:2,Couple:3,Custom:4};
+    posts.sort((a,b)=>(priority[a.category]??5)-(priority[b.category]??5));
+    const paths=[...new Set(posts.flatMap(p=>[p.image_path,p.image_path+'.thumb-v2-360.webp',p.image_path+'.thumb-v2-720.webp',p.image_path+'.thumb.webp']))];
+    const signed=new Map();
+    for(let i=0;i<paths.length;i+=100){for(const [p,u] of await batch(paths.slice(i,i+100)))signed.set(p,u)}
+    const urls=await Promise.all(posts.map(async p=>{
+      const path=p.image_path;
+      const full=signed.get(path)||await sign(path);
+      if(!full)return null;
+      const [small,large]=await Promise.all([360,720].map(n=>{const t=path+'.thumb-v2-'+n+'.webp';return signed.get(t)||sign(t)}));
+      const old=signed.get(path+'.thumb.webp')||((!small&&!large)?await sign(path+'.thumb.webp'):null);
+      return {full,small,large,old};
+    }));
+    const fragment=document.createDocumentFragment();
+    for(const [i,p] of posts.entries()){
+      const u=urls[i];if(!u)continue;
+      const figure=document.createElement('figure');figure.className='gallery-tile';figure.dataset.category=p.category;
+      const a=document.createElement('a');a.href=u.full;a.target='_blank';a.rel='noopener';
+      const img=document.createElement('img');img.alt=p.alt_text||p.title;img.loading='lazy';img.decoding='async';img.width=360;img.height=480;
+      let fallback=false;
+      img.onerror=async()=>{
+        if(fallback){img.onerror=null;img.src=u.full;return}
+        fallback=true;img.removeAttribute('srcset');img.removeAttribute('sizes');
+        const old=u.old||await sign(p.image_path+'.thumb.webp');
+        if(!old||old===u.full)img.onerror=null;
+        img.src=old||u.full;
+      };
+      if(u.small||u.large){img.sizes=sizes;img.srcset=[u.small&&u.small+' 360w',u.large&&u.large+' 720w'].filter(Boolean).join(', ')}
+      img.src=u.small||u.large||u.old||u.full;
+      const caption=document.createElement('figcaption');caption.textContent=p.title;a.append(img);figure.append(a,caption);
+      const filter=document.querySelector('#portfolio-filters [aria-pressed="true"]')?.dataset.filter||'All';figure.hidden=filter!=='All'&&filter!==p.category;
+      fragment.append(figure);
+    }
+    grid.replaceChildren(fragment);
+    if(!grid.children.length)grid.textContent=posts.length?'Portfolio temporarily unavailable. Please try again shortly.':'New portfolio photos coming soon.';
+  }catch(e){grid.textContent='Portfolio temporarily unavailable. Please try again shortly.';console.warn('Dynamic portfolio unavailable',e)}
+})();
 </script></body>
 </html>
