@@ -375,7 +375,7 @@ section{padding:40px 0}.section-head{margin-bottom:22px}.service{padding:20px;mi
 (async()=>{
   const base='https://ragwgfgecrtjnebcxkdh.supabase.co',key='sb_publishable_18XFAR05QZ05hHbaqLyPoQ_yNY3NMs8',headers={apikey:key};
   const grid=document.getElementById('approved-portfolio');
-  const sizes='(max-width:760px) 46vw, (max-width:850px) 46vw, (max-width:1217px) 23vw, 280px';
+  const sizes='(max-width:850px) calc(46vw - 6px), (max-width:1217px) calc(23vw - 9px), 271px';
   async function sign(path){
     try{
       const r=await fetch(base+'/storage/v1/object/sign/tattoo-portfolio/'+path.split('/').map(encodeURIComponent).join('/'),{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({expiresIn:3600})});
