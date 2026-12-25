@@ -68,7 +68,7 @@
         post.width_360 > 0 &&
         post.width_720 > post.width_360
       ) {
-        img.sizes = '(max-width: 600px) 50vw, (max-width: 1000px) 33vw, 360px';
+        img.sizes = '(max-width: 850px) calc(46vw - 6px), (max-width: 1217px) calc(23vw - 9px), 271px';
         img.srcset =
           `${small} ${post.width_360}w, ` +
           `${large} ${post.width_720}w`;
